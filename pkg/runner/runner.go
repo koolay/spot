@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -557,13 +558,41 @@ func (p *Process) shouldRunCmd(cmd config.Cmd, hostName, hostAddr string) bool {
 	return false
 }
 
-func isLocalHost(hostAddr string) bool {
-	pt := strings.Split(hostAddr, ":")
-	if len(pt) == 1 {
-		return hostAddr == "127.0.0.1" || hostAddr == "localhost"
+func isLocalHost(hostip string) bool {
+	if hostip == "localhost" || hostip == "127.0.0.1" {
+		return true
 	}
-	if len(pt) == 2 {
-		return pt[0] == "127.0.0.1" || pt[0] == "localhost"
+
+	host := hostip
+
+	// 解析待检查的 IP
+	targetIP := net.ParseIP(host)
+	if targetIP == nil {
+		// 如果输入的是域名，尝试解析
+		ips, serr := net.LookupIP(host)
+		if serr != nil || len(ips) == 0 {
+			fmt.Printf("[ERROR] cannot parse or resolve host: %s", host)
+			return false
+		}
+		targetIP = ips[0] // 使用解析出的第一个IP
 	}
+
+	// 获取本机所有网络接口的地址
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		fmt.Println("failed to get interface addresses: %w", err)
+		return false
+	}
+
+	// 遍历所有地址进行比较
+	for _, addr := range addrs {
+		// 类型断言，addr可能是多种类型，我们只关心IPNet
+		if ipnet, ok := addr.(*net.IPNet); ok {
+			if ipnet.IP.Equal(targetIP) {
+				return true
+			}
+		}
+	}
+
 	return false
 }
