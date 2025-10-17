@@ -558,12 +558,14 @@ func (p *Process) shouldRunCmd(cmd config.Cmd, hostName, hostAddr string) bool {
 	return false
 }
 
-func isLocalHost(hostip string) bool {
-	if hostip == "localhost" || hostip == "127.0.0.1" {
+func isLocalHost(hostAddr string) bool {
+	pt := strings.Split(hostAddr, ":")
+	hostip := pt[0]
+	if hostip == "127.0.0.1" || hostip == "localhost" {
 		return true
 	}
 
-	host := hostip
+	host := hostAddr
 
 	// 解析待检查的 IP
 	targetIP := net.ParseIP(host)
